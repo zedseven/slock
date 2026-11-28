@@ -23,7 +23,6 @@
 #include <X11/XKBlib.h>
 #include <X11/XF86keysym.h>
 
-#include "arg.h"
 #include "util.h"
 
 char *argv0;
@@ -222,11 +221,14 @@ readpw(Display *dpy, struct xrandr *rr, struct lock **locks, int nscreens,
 				caps = !caps;
 				break;
 			default:
-				if (controlkeyclear && iscntrl((int)buf[0]))
+				if (controlkeyclear && iscntrl((unsigned char)buf[0]))
 					continue;
 				if (num && (len + num < sizeof(passwd))) {
 					memcpy(passwd + len, buf, num);
 					len += num;
+				} else if (buf[0] == '\025') { /* ctrl-u clears input */
+					explicit_bzero(&passwd, sizeof(passwd));
+					len = 0;
 				}
 				break;
 			}
@@ -344,7 +346,7 @@ lockscreen(Display *dpy, struct xrandr *rr, int screen)
 static void
 usage(void)
 {
-	die("usage: slock [-cv] [cmd [arg ...]]\n");
+	die("usage: slock [-cv]\n");
 }
 
 int
@@ -360,16 +362,14 @@ main(int argc, char **argv) {
 	int s, nlocks, nscreens;
 	CARD16 standby, suspend, off;
 
-	ARGBEGIN {
-	case 'c':
-		quickcancelenabled = !quickcancelenabledbydefault;
-		break;
-	case 'v':
+	if (argc > 1 && !strcmp(argv[1], "-v")) {
 		puts("slock-"VERSION);
 		return 0;
-	default:
+	} else if (argc > 1 && !strcmp(argv[1], "-c")) {
+		quickcancelenabled = !quickcancelenabledbydefault;
+	} else if (argc > 1) {
 		usage();
-	} ARGEND
+	}
 
 	/* validate drop-user and -group */
 	errno = 0;
@@ -422,6 +422,7 @@ main(int argc, char **argv) {
 	if (nlocks != nscreens)
 		return 1;
 
+<<<<<<< HEAD
 	/* DPMS magic to disable the monitor */
 	if (!DPMSCapable(dpy))
 		die("slock: DPMSCapable failed\n");
@@ -435,20 +436,6 @@ main(int argc, char **argv) {
 		die("slock: DPMSSetTimeouts failed\n");
 
 	XSync(dpy, 0);
-
-	/* run post-lock command */
-	if (argc > 0) {
-		switch (fork()) {
-		case -1:
-			die("slock: fork failed: %s\n", strerror(errno));
-		case 0:
-			if (close(ConnectionNumber(dpy)) < 0)
-				die("slock: close: %s\n", strerror(errno));
-			execvp(argv[0], argv);
-			fprintf(stderr, "slock: execvp %s: %s\n", argv[0], strerror(errno));
-			_exit(1);
-		}
-	}
 
 	/* everything is now blank. Wait for the correct password */
 	readpw(dpy, &rr, locks, nscreens, hash);
