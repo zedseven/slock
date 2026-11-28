@@ -422,7 +422,6 @@ main(int argc, char **argv) {
 	if (nlocks != nscreens)
 		return 1;
 
-<<<<<<< HEAD
 	/* DPMS magic to disable the monitor */
 	if (!DPMSCapable(dpy))
 		die("slock: DPMSCapable failed\n");
